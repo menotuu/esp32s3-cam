@@ -58,6 +58,7 @@ static const uri_entry_t s_uris[] = {
     { "/api/led",       HTTP_GET,     api_led_get_handler          },
     { "/api/ai",        HTTP_POST,    api_ai_handler               },
     { "/api/ai/status", HTTP_GET,     ai_status_get_handler        },
+    { "/api/pir/status", HTTP_GET,    api_pir_status_handler        },
     { "/api/camera",    HTTP_GET,     api_camera_get_handler       },
     { "/api/camera",    HTTP_POST,    api_camera_post_handler      },
     /* OTA（契约 v1.1：与 seeed 同语义） */
