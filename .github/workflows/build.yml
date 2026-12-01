@@ -1,18 +1,21 @@
 name: Build Firmware
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     container: espressif/idf:v6.0.1
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Build Firmware
         working-directory: cam
@@ -22,6 +25,7 @@ jobs:
           idf.py build
 
       - name: Prepare Artifacts
+        if: success()
         working-directory: cam
         run: |
           mkdir -p firmware
@@ -30,9 +34,11 @@ jobs:
           cp build/partition_table/partition-table.bin firmware/
           cp build/ota_data_initial.bin firmware/
           cp build/spiffs.bin firmware/
+          cp build/flasher_args.json firmware/
 
       - uses: actions/upload-artifact@v4
+        if: success()
         with:
-          name: firmware-binaries
-          path: firmware/
+          name: esp32s3-n16r8-firmware
+          path: cam/firmware/
           retention-days: 14
