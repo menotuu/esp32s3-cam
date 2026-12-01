@@ -14,6 +14,7 @@
 #include <stdbool.h>
 #include "esp_log.h"
 #include "mqtt_client.h"
+#include "esp_event.h"
 #include "cJSON.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
