@@ -429,6 +429,10 @@ esp_err_t config_load(void)
         ESP_LOGW(TAG, "cam_fps=%u out of range, defaulting to 15", s_config.cam_fps);
         s_config.cam_fps = 15;
     }
+    if (s_config.detection_mode > 3) {
+        ESP_LOGW(TAG, "detection_mode=%u invalid, defaulting to PIR", s_config.detection_mode);
+        s_config.detection_mode = 0;
+    }
     if (s_config.xclk_freq_mhz != 10 && s_config.xclk_freq_mhz != 16 &&
         s_config.xclk_freq_mhz != 20) {
         ESP_LOGW(TAG, "xclk_freq_mhz=%u not in {10,16,20}, defaulting to 16",
