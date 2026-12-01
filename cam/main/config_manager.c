@@ -81,6 +81,11 @@ KEY_ASSERT("ai_qr_en");
 KEY_ASSERT("pir_enable");
 KEY_ASSERT("pir_active");
 KEY_ASSERT("detect_mode");
+KEY_ASSERT("mqtt_enable");
+KEY_ASSERT("mqtt_host");
+KEY_ASSERT("mqtt_port");
+KEY_ASSERT("mqtt_user");
+KEY_ASSERT("mqtt_pass");
 KEY_ASSERT("cam_brightness");
 KEY_ASSERT("cam_contrast");
 KEY_ASSERT("cam_saturation");
@@ -110,6 +115,11 @@ typedef struct {
     bool    pir_enable;
     bool    pir_active_high;
     uint8_t detection_mode;
+    bool    mqtt_enable;
+    char    mqtt_host[64];
+    uint8_t mqtt_port;
+    char    mqtt_user[33];
+    char    mqtt_pass[65];
     bool    onvif_enable;
     bool    onvif_events;   /* 契约 v1.5：ONVIF MotionAlarm 生成开关（默认关） */
     /* CSI 感知调参键族（契约 v1.7 §3.2）。threshold 以百分刻度 u8 持久化
@@ -155,6 +165,11 @@ static const config_t s_defaults = {
     .pir_enable      = true,
     .pir_active_high = true,
     .detection_mode  = 0,              /* PIR default */
+    .mqtt_enable     = false,
+    .mqtt_host       = "",
+    .mqtt_port       = 1883,
+    .mqtt_user       = "",
+    .mqtt_pass       = "",
     .onvif_enable    = true,
     .onvif_events    = false,
     .csi_enabled     = true,
@@ -222,6 +237,11 @@ static const key_entry_t s_keys[] = {
     { "pir_enable",      TYPE_U8,     OFF_U8(pir_enable)       },
     { "pir_active",      TYPE_U8,     OFF_U8(pir_active_high)  },
     { "detect_mode",     TYPE_U8,     OFF_U8(detection_mode)  },
+    { "mqtt_enable",     TYPE_U8,     OFF_U8(mqtt_enable)      },
+    { "mqtt_host",       TYPE_STRING, OFF_STR(mqtt_host)       },
+    { "mqtt_port",       TYPE_U8,     OFF_U8(mqtt_port)        },
+    { "mqtt_user",       TYPE_STRING, OFF_STR(mqtt_user)       },
+    { "mqtt_pass",       TYPE_STRING, OFF_STR(mqtt_pass)       },
     { "onvif_enable",    TYPE_U8,     OFF_U8(onvif_enable)     },
     { "onvif_events",    TYPE_U8,     OFF_U8(onvif_events)     },
     { "csi_enabled",     TYPE_U8,     OFF_U8(csi_enabled)      },
@@ -572,6 +592,11 @@ uint8_t     config_get_cam_quality(void)    { return s_config.cam_quality; }
 bool        config_get_ai_face_enable(void) { return s_config.ai_face_enable; }
 bool        config_get_ai_motion_enable(void) { return s_config.ai_motion_enable; }
 bool        config_get_ai_qr_enable(void)   { return s_config.ai_qr_enable; }
+bool        config_get_mqtt_enable(void)     { return s_config.mqtt_enable; }
+const char *config_get_mqtt_host(void)       { return s_config.mqtt_host; }
+uint8_t     config_get_mqtt_port(void)       { return s_config.mqtt_port; }
+const char *config_get_mqtt_user(void)       { return s_config.mqtt_user; }
+const char *config_get_mqtt_pass(void)       { return s_config.mqtt_pass; }
 bool        config_get_pir_enable(void)      { return s_config.pir_enable; }
 bool        config_get_pir_active_high(void) { return s_config.pir_active_high; }
 uint8_t     config_get_detection_mode(void)  { return s_config.detection_mode; }
@@ -642,6 +667,11 @@ cJSON *config_get_json(void)
     cJSON_AddBoolToObject(root, "pir_enable", s_config.pir_enable);
     cJSON_AddBoolToObject(root, "pir_active_high", s_config.pir_active_high);
     cJSON_AddNumberToObject(root, "detection_mode", s_config.detection_mode);
+    cJSON_AddBoolToObject(root, "mqtt_enable", s_config.mqtt_enable);
+    cJSON_AddStringToObject(root, "mqtt_host", s_config.mqtt_host);
+    cJSON_AddNumberToObject(root, "mqtt_port", s_config.mqtt_port);
+    cJSON_AddStringToObject(root, "mqtt_user", s_config.mqtt_user);
+    cJSON_AddStringToObject(root, "mqtt_pass", s_config.mqtt_pass[0] ? "****" : "");
 
     /* ONVIF（契约 v2.0：RTSP 凭据键已随密码体系移除） */
     cJSON_AddBoolToObject(root, "onvif_enable", s_config.onvif_enable);
