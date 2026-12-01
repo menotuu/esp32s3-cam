@@ -36,6 +36,7 @@
 #include "driver/gpio.h"
 #include "camera_driver.h"
 #include "config_manager.h"
+#include "pir_sensor.h"
 #include "watchdog.h"
 #include "wifi_manager.h"
 #include "time_sync.h"
@@ -219,6 +220,12 @@ void app_main(void)
         ESP_LOGE(TAG, "NVS init failed: %s", esp_err_to_name(ret));
     }
     config_load();
+
+    /* PIR input (GPIO14) is independent of WiFi/camera startup. */
+    esp_err_t pir_err = pir_sensor_init();
+    if (pir_err != ESP_OK) {
+        ESP_LOGW(TAG, "PIR input init failed: %s", esp_err_to_name(pir_err));
+    }
 
     /* 时区（契约 §3.1）：非空即在启动时应用——SNTP（issue #7）与
      * /api/time 手动设时共用此 TZ（POST /api/config 改 timezone 时
