@@ -93,6 +93,11 @@ uint8_t     config_get_cam_fps(void);       /* 1-30，default 15（契约 §3.1�
 bool        config_get_ai_face_enable(void);
 bool        config_get_ai_motion_enable(void);
 bool        config_get_ai_qr_enable(void);
+bool        config_get_mqtt_enable(void);
+const char *config_get_mqtt_host(void);
+uint8_t     config_get_mqtt_port(void);
+const char *config_get_mqtt_user(void);
+const char *config_get_mqtt_pass(void);
 bool        config_get_pir_enable(void);
 bool        config_get_pir_active_high(void);
 uint8_t     config_get_detection_mode(void); /* 0=PIR, 1=AI, 2=PIR+AI, 3=OFF */
