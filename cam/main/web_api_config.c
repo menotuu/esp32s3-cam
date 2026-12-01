@@ -23,7 +23,8 @@
 #include "cJSON.h"
 #include "config_manager.h"
 #include "camera_driver.h"   /* CAMERA_QUALITY_MAX / camera_quality_min_for（契约 §4 校验） */
-#include "csi_motion.h"      /* csi 键族热应用（契约 v1.7） */
+#include "csi_motion.h"
+#include "ai_pipeline.h"      /* csi 键族热应用（契约 v1.7） */
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -291,6 +292,15 @@ esp_err_t api_config_post_handler(httpd_req_t *req)
 
     if (updated > 0) {
         config_save();
+    }
+
+    /* Detection mode controls whether the AI pipeline is allowed to run. */
+    {
+        bool ai_mode_active = (config_get_detection_mode() == 1 ||
+                               config_get_detection_mode() == 2);
+        ai_enable(AI_FEATURE_FACE_DETECT, ai_mode_active && config_get_ai_face_enable());
+        ai_enable(AI_FEATURE_MOTION_DETECT, ai_mode_active && config_get_ai_motion_enable());
+        ai_enable(AI_FEATURE_QR_DECODE, ai_mode_active && config_get_ai_qr_enable());
     }
 
     /* CSI 键族热应用（契约 v1.7；threshold 显式改 0=恢复自动，带重校准） */
