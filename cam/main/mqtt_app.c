@@ -23,7 +23,7 @@
 
 static const char *TAG = "mqtt_ha";
 static esp_mqtt_client_handle_t s_client;
-static bool s_connected;
+static volatile bool s_connected;
 static char s_base[80];
 static char s_availability[112];
 static char s_topic_motion[112], s_topic_pir[112], s_topic_ai[112];
