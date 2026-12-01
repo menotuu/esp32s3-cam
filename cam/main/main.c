@@ -253,9 +253,6 @@ void app_main(void)
         }
     }
 
-    /* ---- 3a. MQTT / Home Assistant discovery (optional) -------------- */
-    mqtt_app_start();
-
     /* ---- 3a. ESPectre CSI motion sensing (optional, after WiFi) ------- */
     csi_motion_init();
     wifi_channel_health_init();   /* 契约 v1.7 ①b：信道健康感知（CSI 无关，四仓共享） */
@@ -360,6 +357,9 @@ void app_main(void)
         ai_enable(AI_FEATURE_FACE_DETECT,   ai_mode_active && config_get_ai_face_enable());
         ai_enable(AI_FEATURE_MOTION_DETECT, ai_mode_active && config_get_ai_motion_enable());
         ai_enable(AI_FEATURE_QR_DECODE,     ai_mode_active && config_get_ai_qr_enable());
+
+        /* Start MQTT only after AI initialization: HA mode commands call ai_enable(). */
+        mqtt_app_start();
         esp_err_t ota_err = ota_updater_init();
         esp_err_t http_err = web_server_start(80);
         if (http_err == ESP_OK) {
