@@ -69,6 +69,9 @@ esp_err_t api_config_get_handler(httpd_req_t *req)
     cJSON_AddBoolToObject(data,   "ai_face_en",       config_get_ai_face_enable());
     cJSON_AddBoolToObject(data,   "ai_motion_en",     config_get_ai_motion_enable());
     cJSON_AddBoolToObject(data,   "ai_qr_en",         config_get_ai_qr_enable());
+    cJSON_AddBoolToObject(data,   "pir_enable",       config_get_pir_enable());
+    cJSON_AddBoolToObject(data,   "pir_active_high",   config_get_pir_active_high());
+    cJSON_AddNumberToObject(data, "detection_mode",    config_get_detection_mode());
     cJSON_AddBoolToObject(data,   "onvif_enable",     config_get_onvif_enable());
     cJSON_AddBoolToObject(data,   "onvif_events",     config_get_onvif_events());   /* 契约 v1.5 */
     /* CSI 调参键族（契约 v1.7；CSI-off 亦有默认值） */
@@ -120,6 +123,7 @@ esp_err_t api_config_post_handler(httpd_req_t *req)
         "device_name", "timezone", "allow_ap_fallback",
         "cam_framesize", "cam_fps", "cam_quality", "xclk_freq_mhz",
         "ai_face_en", "ai_motion_en", "ai_qr_en",
+        "pir_enable", "pir_active_high", "detection_mode",
         "onvif_enable", "onvif_events",
         "cam_brightness", "cam_contrast", "cam_saturation", "cam_sharpness",
         "cam_hmirror", "cam_vflip",
@@ -257,6 +261,16 @@ esp_err_t api_config_post_handler(httpd_req_t *req)
             if (val < 0 || val > 1) {
                 cJSON_Delete(json);
                 return json_error(req, "csi_profile must be 0 or 1", HTTPD_400_BAD_REQUEST);
+            }
+        } else if (strcmp(key, "detection_mode") == 0) {
+            if (val < 0 || val > 3) {
+                cJSON_Delete(json);
+                return json_error(req, "detection_mode must be 0..3 (PIR, AI, PIR+AI, OFF)", HTTPD_400_BAD_REQUEST);
+            }
+        } else if (strcmp(key, "pir_enable") == 0 || strcmp(key, "pir_active_high") == 0) {
+            if (val != 0 && val != 1) {
+                cJSON_Delete(json);
+                return json_error(req, "PIR settings must be boolean", HTTPD_400_BAD_REQUEST);
             }
         } else if (strcmp(key, "csi_enabled") == 0 || strcmp(key, "csi_auto_heal") == 0
                    || strcmp(key, "flash_viewers") == 0) {
