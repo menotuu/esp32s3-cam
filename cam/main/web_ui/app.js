@@ -974,6 +974,9 @@ async function loadConfig() {
     if (d.ai_face_en !== undefined) setToggle('ai-face', d.ai_face_en);
     if (d.ai_motion_en !== undefined) setToggle('ai-motion', d.ai_motion_en);
     if (d.ai_qr_en !== undefined) setToggle('ai-qr', d.ai_qr_en);
+    if (d.detection_mode !== undefined) $('detection-mode').value = String(d.detection_mode);
+    if (d.pir_active_high !== undefined) $('pir-active-level').value = d.pir_active_high ? '1' : '0';
+    if (d.pir_enable !== undefined) setToggle('pir-enable', d.pir_enable);
     /* 板级扩展 flash_viewers：键在位=板支持（ai-thinker/n16r8），Light 页显示开关 */
     if (d.flash_viewers !== undefined) {
         $('row-flash-viewers').hidden = false;
@@ -982,6 +985,23 @@ async function loadConfig() {
     /* 没有任何可编辑项时隐藏 Save（契约 v1.9：RTSP 免认证无凭据字段） */
     const anyEditable = !$('row-onvif-enable').hidden || !$('row-onvif-events').hidden || !$('row-csi-threshold').hidden;
     $('btn-streaming-save').hidden = !anyEditable;
+}
+
+async function savePIRSettings() {
+    try {
+        await api('/api/config', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                detection_mode: Number($('detection-mode').value),
+                pir_active_high: Number($('pir-active-level').value),
+                pir_enable: $('pir-enable').classList.contains('active') ? 1 : 0
+            })
+        });
+        toast(window.i18n.t('toast.saved'), { type: 'success' });
+    } catch (e) {
+        toast(window.i18n.t('toast.error', { msg: e.message }), { type: 'error' });
+    }
 }
 
 async function saveFlashViewers() {
@@ -1423,6 +1443,9 @@ const bootSPA = async () => {
     initToggle('ai-face', () => saveAI());
     initToggle('ai-motion', () => saveAI());
     initToggle('ai-qr', () => saveAI());
+    initToggle('pir-enable', () => savePIRSettings());
+    $('detection-mode').addEventListener('change', savePIRSettings);
+    $('pir-active-level').addEventListener('change', savePIRSettings);
     initToggle('onvif-enable', () => saveStreaming());
     initToggle('onvif-events', () => saveStreaming());
     initToggle('flash-viewers', () => saveFlashViewers());   /* 板级扩展 */
