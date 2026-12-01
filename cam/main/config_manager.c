@@ -117,7 +117,7 @@ typedef struct {
     uint8_t detection_mode;
     bool    mqtt_enable;
     char    mqtt_host[64];
-    uint8_t mqtt_port;
+    char    mqtt_port[6];
     char    mqtt_user[33];
     char    mqtt_pass[65];
     bool    onvif_enable;
@@ -167,7 +167,7 @@ static const config_t s_defaults = {
     .detection_mode  = 0,              /* PIR default */
     .mqtt_enable     = false,
     .mqtt_host       = "",
-    .mqtt_port       = 1883,
+    .mqtt_port       = "1883",
     .mqtt_user       = "",
     .mqtt_pass       = "",
     .onvif_enable    = true,
@@ -239,7 +239,7 @@ static const key_entry_t s_keys[] = {
     { "detect_mode",     TYPE_U8,     OFF_U8(detection_mode)  },
     { "mqtt_enable",     TYPE_U8,     OFF_U8(mqtt_enable)      },
     { "mqtt_host",       TYPE_STRING, OFF_STR(mqtt_host)       },
-    { "mqtt_port",       TYPE_U8,     OFF_U8(mqtt_port)        },
+    { "mqtt_port",       TYPE_STRING, OFF_STR(mqtt_port)       },
     { "mqtt_user",       TYPE_STRING, OFF_STR(mqtt_user)       },
     { "mqtt_pass",       TYPE_STRING, OFF_STR(mqtt_pass)       },
     { "onvif_enable",    TYPE_U8,     OFF_U8(onvif_enable)     },
@@ -594,7 +594,7 @@ bool        config_get_ai_motion_enable(void) { return s_config.ai_motion_enable
 bool        config_get_ai_qr_enable(void)   { return s_config.ai_qr_enable; }
 bool        config_get_mqtt_enable(void)     { return s_config.mqtt_enable; }
 const char *config_get_mqtt_host(void)       { return s_config.mqtt_host; }
-uint8_t     config_get_mqtt_port(void)       { return s_config.mqtt_port; }
+uint16_t    config_get_mqtt_port(void)       { return (uint16_t)strtoul(s_config.mqtt_port, NULL, 10); }
 const char *config_get_mqtt_user(void)       { return s_config.mqtt_user; }
 const char *config_get_mqtt_pass(void)       { return s_config.mqtt_pass; }
 bool        config_get_pir_enable(void)      { return s_config.pir_enable; }
@@ -669,7 +669,7 @@ cJSON *config_get_json(void)
     cJSON_AddNumberToObject(root, "detection_mode", s_config.detection_mode);
     cJSON_AddBoolToObject(root, "mqtt_enable", s_config.mqtt_enable);
     cJSON_AddStringToObject(root, "mqtt_host", s_config.mqtt_host);
-    cJSON_AddNumberToObject(root, "mqtt_port", s_config.mqtt_port);
+    cJSON_AddNumberToObject(root, "mqtt_port", config_get_mqtt_port());
     cJSON_AddStringToObject(root, "mqtt_user", s_config.mqtt_user);
     cJSON_AddStringToObject(root, "mqtt_pass", s_config.mqtt_pass[0] ? "****" : "");
 
