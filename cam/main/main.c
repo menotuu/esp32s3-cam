@@ -351,9 +351,11 @@ void app_main(void)
         }
 
         /* Wire AI config to live pipeline state (override defaults) */
-        ai_enable(AI_FEATURE_FACE_DETECT,   config_get_ai_face_enable());
-        ai_enable(AI_FEATURE_MOTION_DETECT, config_get_ai_motion_enable());
-        ai_enable(AI_FEATURE_QR_DECODE,     config_get_ai_qr_enable());
+        bool ai_mode_active = (config_get_detection_mode() == 1 ||
+                                config_get_detection_mode() == 2);
+        ai_enable(AI_FEATURE_FACE_DETECT,   ai_mode_active && config_get_ai_face_enable());
+        ai_enable(AI_FEATURE_MOTION_DETECT, ai_mode_active && config_get_ai_motion_enable());
+        ai_enable(AI_FEATURE_QR_DECODE,     ai_mode_active && config_get_ai_qr_enable());
         esp_err_t ota_err = ota_updater_init();
         esp_err_t http_err = web_server_start(80);
         if (http_err == ESP_OK) {
