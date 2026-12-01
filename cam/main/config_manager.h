@@ -93,6 +93,9 @@ uint8_t     config_get_cam_fps(void);       /* 1-30，default 15（契约 §3.1�
 bool        config_get_ai_face_enable(void);
 bool        config_get_ai_motion_enable(void);
 bool        config_get_ai_qr_enable(void);
+bool        config_get_pir_enable(void);
+bool        config_get_pir_active_high(void);
+uint8_t     config_get_detection_mode(void); /* 0=PIR, 1=AI, 2=PIR+AI, 3=OFF */
 bool        config_get_onvif_enable(void);
 bool        config_get_onvif_events(void);   /* 契约 v1.5：MotionAlarm 生成开关 */
 /* CSI 调参键族（契约 v1.7；threshold 换算 float 0=auto 或 0.05-1.0） */
