@@ -37,6 +37,7 @@
 #include "camera_driver.h"
 #include "config_manager.h"
 #include "pir_sensor.h"
+#include "mqtt_app.h"
 #include "watchdog.h"
 #include "wifi_manager.h"
 #include "time_sync.h"
@@ -251,6 +252,9 @@ void app_main(void)
             ESP_LOGE(TAG, "WiFi manager init failed: %s", esp_err_to_name(wf_err));
         }
     }
+
+    /* ---- 3a. MQTT / Home Assistant discovery (optional) -------------- */
+    mqtt_app_start();
 
     /* ---- 3a. ESPectre CSI motion sensing (optional, after WiFi) ------- */
     csi_motion_init();
