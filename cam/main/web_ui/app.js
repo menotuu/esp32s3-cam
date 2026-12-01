@@ -976,7 +976,8 @@ async function loadConfig() {
     if (d.ai_qr_en !== undefined) setToggle('ai-qr', d.ai_qr_en);
     if (d.detection_mode !== undefined) $('detection-mode').value = String(d.detection_mode);
     if (d.pir_active_high !== undefined) $('pir-active-level').value = d.pir_active_high ? '1' : '0';
-    if (d.pir_enable !== undefined) setToggle('pir-enable', d.pir_enable);    if (d.mqtt_enable !== undefined) setToggle('mqtt-enable', d.mqtt_enable);
+    if (d.pir_enable !== undefined) setToggle('pir-enable', d.pir_enable);
+    if (d.mqtt_enable !== undefined) setToggle('mqtt-enable', d.mqtt_enable);
     if (d.mqtt_host !== undefined) $('mqtt-host').value = d.mqtt_host;
     if (d.mqtt_port !== undefined) $('mqtt-port').value = String(d.mqtt_port);
     if (d.mqtt_user !== undefined) $('mqtt-user').value = d.mqtt_user;
@@ -1013,9 +1014,12 @@ async function saveMQTTSettings() {
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
         toast('MQTT port must be 1–65535', { type: 'error' }); return;
     }
+    const enabled = $('mqtt-enable').classList.contains('active');
+    const host = $('mqtt-host').value.trim();
+    if (enabled && !host) { toast('Enter the MQTT broker host or IP address', { type: 'error' }); return; }
     const payload = {
         mqtt_enable: $('mqtt-enable').classList.contains('active') ? 1 : 0,
-        mqtt_host: $('mqtt-host').value.trim(),
+        mqtt_host: host,
         mqtt_port: port,
         mqtt_user: $('mqtt-user').value.trim()
     };
