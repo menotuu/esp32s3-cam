@@ -48,7 +48,7 @@ esp_err_t api_ai_handler(httpd_req_t *req)
     item = cJSON_GetObjectItem(json, "face");
     if (item && cJSON_IsBool(item)) {
         config_set("ai_face_en", item->valueint ? "1" : "0");   /* 契约 §3.2 键名（≤15 字符，PIT-022） */
-        ai_enable(AI_FEATURE_FACE_DETECT, item->valueint ? true : false);
+        ai_enable(AI_FEATURE_FACE_DETECT, (config_get_detection_mode() == 1 || config_get_detection_mode() == 2) && (item->valueint ? true : false));
         ESP_LOGI(TAG, "AI face detection %s", item->valueint ? "enabled" : "disabled");
         updated++;
     }
@@ -56,7 +56,7 @@ esp_err_t api_ai_handler(httpd_req_t *req)
     item = cJSON_GetObjectItem(json, "motion");
     if (item && cJSON_IsBool(item)) {
         config_set("ai_motion_en", item->valueint ? "1" : "0");   /* NVS 键 ≤15 字符（PIT-022） */
-        ai_enable(AI_FEATURE_MOTION_DETECT, item->valueint ? true : false);
+        ai_enable(AI_FEATURE_MOTION_DETECT, (config_get_detection_mode() == 1 || config_get_detection_mode() == 2) && (item->valueint ? true : false));
         ESP_LOGI(TAG, "AI motion detection %s", item->valueint ? "enabled" : "disabled");
         updated++;
     }
@@ -64,7 +64,7 @@ esp_err_t api_ai_handler(httpd_req_t *req)
     item = cJSON_GetObjectItem(json, "qr");
     if (item && cJSON_IsBool(item)) {
         config_set("ai_qr_en", item->valueint ? "1" : "0");   /* 契约 §3.2 键名 */
-        ai_enable(AI_FEATURE_QR_DECODE, item->valueint ? true : false);
+        ai_enable(AI_FEATURE_QR_DECODE, (config_get_detection_mode() == 1 || config_get_detection_mode() == 2) && (item->valueint ? true : false));
         ESP_LOGI(TAG, "AI QR detection %s", item->valueint ? "enabled" : "disabled");
         updated++;
     }
