@@ -976,7 +976,11 @@ async function loadConfig() {
     if (d.ai_qr_en !== undefined) setToggle('ai-qr', d.ai_qr_en);
     if (d.detection_mode !== undefined) $('detection-mode').value = String(d.detection_mode);
     if (d.pir_active_high !== undefined) $('pir-active-level').value = d.pir_active_high ? '1' : '0';
-    if (d.pir_enable !== undefined) setToggle('pir-enable', d.pir_enable);
+    if (d.pir_enable !== undefined) setToggle('pir-enable', d.pir_enable);    if (d.mqtt_enable !== undefined) setToggle('mqtt-enable', d.mqtt_enable);
+    if (d.mqtt_host !== undefined) $('mqtt-host').value = d.mqtt_host;
+    if (d.mqtt_port !== undefined) $('mqtt-port').value = String(d.mqtt_port);
+    if (d.mqtt_user !== undefined) $('mqtt-user').value = d.mqtt_user;
+    if (d.mqtt_pass === '****') $('mqtt-pass').placeholder = 'Saved — blank keeps current password';
     /* 板级扩展 flash_viewers：键在位=板支持（ai-thinker/n16r8），Light 页显示开关 */
     if (d.flash_viewers !== undefined) {
         $('row-flash-viewers').hidden = false;
@@ -1004,6 +1008,24 @@ async function savePIRSettings() {
     }
 }
 
+async function saveMQTTSettings() {
+    const port = Number($('mqtt-port').value);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        toast('MQTT port must be 1–65535', { type: 'error' }); return;
+    }
+    const payload = {
+        mqtt_enable: $('mqtt-enable').classList.contains('active') ? 1 : 0,
+        mqtt_host: $('mqtt-host').value.trim(),
+        mqtt_port: port,
+        mqtt_user: $('mqtt-user').value.trim()
+    };
+    if ($('mqtt-pass').value) payload.mqtt_pass = $('mqtt-pass').value;
+    try {
+        await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        $('mqtt-pass').value = '';
+        toast('MQTT settings saved. Reboot the camera to connect.', { type: 'success' });
+    } catch (e) { toast(window.i18n.t('toast.error', { msg: e.message }), { type: 'error' }); }
+}
 async function saveFlashViewers() {
     try {
         await api('/api/config', {
@@ -1444,6 +1466,8 @@ const bootSPA = async () => {
     initToggle('ai-motion', () => saveAI());
     initToggle('ai-qr', () => saveAI());
     initToggle('pir-enable', () => savePIRSettings());
+    initToggle('mqtt-enable');
+    $('btn-mqtt-save').addEventListener('click', saveMQTTSettings);
     $('detection-mode').addEventListener('change', savePIRSettings);
     $('pir-active-level').addEventListener('change', savePIRSettings);
     initToggle('onvif-enable', () => saveStreaming());
