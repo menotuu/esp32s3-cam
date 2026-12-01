@@ -73,6 +73,11 @@ esp_err_t api_config_get_handler(httpd_req_t *req)
     cJSON_AddBoolToObject(data,   "pir_enable",       config_get_pir_enable());
     cJSON_AddBoolToObject(data,   "pir_active_high",   config_get_pir_active_high());
     cJSON_AddNumberToObject(data, "detection_mode",    config_get_detection_mode());
+    cJSON_AddBoolToObject(data, "mqtt_enable", config_get_mqtt_enable());
+    cJSON_AddStringToObject(data, "mqtt_host", config_get_mqtt_host());
+    cJSON_AddNumberToObject(data, "mqtt_port", config_get_mqtt_port());
+    cJSON_AddStringToObject(data, "mqtt_user", config_get_mqtt_user());
+    cJSON_AddStringToObject(data, "mqtt_pass", config_get_mqtt_pass()[0] ? "****" : "");
     cJSON_AddBoolToObject(data,   "onvif_enable",     config_get_onvif_enable());
     cJSON_AddBoolToObject(data,   "onvif_events",     config_get_onvif_events());   /* 契约 v1.5 */
     /* CSI 调参键族（契约 v1.7；CSI-off 亦有默认值） */
@@ -125,6 +130,7 @@ esp_err_t api_config_post_handler(httpd_req_t *req)
         "cam_framesize", "cam_fps", "cam_quality", "xclk_freq_mhz",
         "ai_face_en", "ai_motion_en", "ai_qr_en",
         "pir_enable", "pir_active_high", "detection_mode",
+        "mqtt_enable", "mqtt_host", "mqtt_port", "mqtt_user", "mqtt_pass",
         "onvif_enable", "onvif_events",
         "cam_brightness", "cam_contrast", "cam_saturation", "cam_sharpness",
         "cam_hmirror", "cam_vflip",
@@ -149,7 +155,9 @@ esp_err_t api_config_post_handler(httpd_req_t *req)
         /* JSON 名 → NVS 键映射：allow_ap_fallback(17) 超 NVS 15 字符限，
          * 契约 §3.1 键名 ap_fallback */
         const char *cfg_key =
-            (strcmp(key, "allow_ap_fallback") == 0) ? "ap_fallback" : key;
+            (strcmp(key, "allow_ap_fallback") == 0) ? "ap_fallback" :
+            (strcmp(key, "pir_active_high") == 0) ? "pir_active" :
+            (strcmp(key, "detection_mode") == 0) ? "detect_mode" : key;
 
         /* —— 字符串字段：先验长度拒绝（契约 §4：不静默截断凭据） —— */
         if (cJSON_IsString(item)) {
@@ -263,12 +271,17 @@ esp_err_t api_config_post_handler(httpd_req_t *req)
                 cJSON_Delete(json);
                 return json_error(req, "csi_profile must be 0 or 1", HTTPD_400_BAD_REQUEST);
             }
+        } else if (strcmp(key, "mqtt_port") == 0) {
+            if (val < 1 || val > 65535) {
+                cJSON_Delete(json);
+                return json_error(req, "mqtt_port must be 1..65535", HTTPD_400_BAD_REQUEST);
+            }
         } else if (strcmp(key, "detection_mode") == 0) {
             if (val < 0 || val > 3) {
                 cJSON_Delete(json);
                 return json_error(req, "detection_mode must be 0..3 (PIR, AI, PIR+AI, OFF)", HTTPD_400_BAD_REQUEST);
             }
-        } else if (strcmp(key, "pir_enable") == 0 || strcmp(key, "pir_active_high") == 0) {
+        } else if (strcmp(key, "pir_enable") == 0 || strcmp(key, "pir_active_high") == 0 || strcmp(key, "mqtt_enable") == 0) {
             if (val != 0 && val != 1) {
                 cJSON_Delete(json);
                 return json_error(req, "PIR settings must be boolean", HTTPD_400_BAD_REQUEST);
