@@ -9,6 +9,7 @@
 #include "ai_pipeline.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <stdbool.h>
 #include "esp_log.h"
@@ -59,6 +60,10 @@ static void publish_discovery_binary(const char *object_id, const char *name,
     if (!root || !device || !ids) goto done;
     cJSON_AddStringToObject(root, "name", name);
     cJSON_AddStringToObject(root, "unique_id", unique);
+    if (!strcmp(object_id, "motion")) cJSON_AddStringToObject(root, "default_entity_id", "binary_sensor.mibee_motion");
+    else if (!strcmp(object_id, "pir_motion")) cJSON_AddStringToObject(root, "default_entity_id", "binary_sensor.mibee_pir_motion");
+    else if (!strcmp(object_id, "ai_motion")) cJSON_AddStringToObject(root, "default_entity_id", "binary_sensor.mibee_ai_motion");
+    else if (!strcmp(object_id, "ai_face")) cJSON_AddStringToObject(root, "default_entity_id", "binary_sensor.mibee_ai_face");
     cJSON_AddStringToObject(root, "state_topic", state_topic);
     cJSON_AddStringToObject(root, "availability_topic", s_availability);
     cJSON_AddStringToObject(root, "payload_on", "ON");
@@ -96,6 +101,7 @@ static void publish_discovery_select(void)
     cJSON_AddItemToArray(opts, cJSON_CreateString("OFF"));
     cJSON_AddStringToObject(root, "name", "Detection mode");
     cJSON_AddStringToObject(root, "unique_id", unique);
+    cJSON_AddStringToObject(root, "default_entity_id", "select.mibee_detection_mode");
     cJSON_AddStringToObject(root, "state_topic", s_topic_mode);
     cJSON_AddStringToObject(root, "command_topic", s_topic_mode_cmd);
     cJSON_AddStringToObject(root, "availability_topic", s_availability);
