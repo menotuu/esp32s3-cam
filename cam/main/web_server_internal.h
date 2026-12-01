@@ -37,6 +37,7 @@ esp_err_t api_led_handler(httpd_req_t *req);
 esp_err_t api_led_get_handler(httpd_req_t *req);
 esp_err_t api_ai_handler(httpd_req_t *req);
 esp_err_t ai_status_get_handler(httpd_req_t *req);
+esp_err_t api_pir_status_handler(httpd_req_t *req);
 esp_err_t api_camera_get_handler(httpd_req_t *req);
 esp_err_t api_camera_post_handler(httpd_req_t *req);
 esp_err_t options_handler(httpd_req_t *req);
