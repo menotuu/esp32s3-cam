@@ -78,6 +78,9 @@ KEY_ASSERT("flash_viewers");
 KEY_ASSERT("ai_face_en");
 KEY_ASSERT("ai_motion_en");
 KEY_ASSERT("ai_qr_en");
+KEY_ASSERT("pir_enable");
+KEY_ASSERT("pir_active");
+KEY_ASSERT("detect_mode");
 KEY_ASSERT("cam_brightness");
 KEY_ASSERT("cam_contrast");
 KEY_ASSERT("cam_saturation");
@@ -104,6 +107,9 @@ typedef struct {
     bool    ai_face_enable;
     bool    ai_motion_enable;
     bool    ai_qr_enable;
+    bool    pir_enable;
+    bool    pir_active_high;
+    uint8_t detection_mode;
     bool    onvif_enable;
     bool    onvif_events;   /* 契约 v1.5：ONVIF MotionAlarm 生成开关（默认关） */
     /* CSI 感知调参键族（契约 v1.7 §3.2）。threshold 以百分刻度 u8 持久化
@@ -146,6 +152,9 @@ static const config_t s_defaults = {
     .ai_face_enable  = true,
     .ai_motion_enable = true,
     .ai_qr_enable    = true,
+    .pir_enable      = true,
+    .pir_active_high = true,
+    .detection_mode  = 0,              /* PIR default */
     .onvif_enable    = true,
     .onvif_events    = false,
     .csi_enabled     = true,
@@ -210,6 +219,9 @@ static const key_entry_t s_keys[] = {
     { "ai_face_en",      TYPE_U8,     OFF_U8(ai_face_enable)   },
     { "ai_motion_en",    TYPE_U8,     OFF_U8(ai_motion_enable) },
     { "ai_qr_en",        TYPE_U8,     OFF_U8(ai_qr_enable)     },
+    { "pir_enable",      TYPE_U8,     OFF_U8(pir_enable)       },
+    { "pir_active",      TYPE_U8,     OFF_U8(pir_active_high)  },
+    { "detect_mode",     TYPE_U8,     OFF_U8(detection_mode)  },
     { "onvif_enable",    TYPE_U8,     OFF_U8(onvif_enable)     },
     { "onvif_events",    TYPE_U8,     OFF_U8(onvif_events)     },
     { "csi_enabled",     TYPE_U8,     OFF_U8(csi_enabled)      },
@@ -556,6 +568,9 @@ uint8_t     config_get_cam_quality(void)    { return s_config.cam_quality; }
 bool        config_get_ai_face_enable(void) { return s_config.ai_face_enable; }
 bool        config_get_ai_motion_enable(void) { return s_config.ai_motion_enable; }
 bool        config_get_ai_qr_enable(void)   { return s_config.ai_qr_enable; }
+bool        config_get_pir_enable(void)      { return s_config.pir_enable; }
+bool        config_get_pir_active_high(void) { return s_config.pir_active_high; }
+uint8_t     config_get_detection_mode(void)  { return s_config.detection_mode; }
 bool        config_get_onvif_enable(void)   { return s_config.onvif_enable; }
 bool        config_get_onvif_events(void)   { return s_config.onvif_events; }
 bool        config_get_csi_enabled(void)    { return s_config.csi_enabled; }
@@ -620,6 +635,9 @@ cJSON *config_get_json(void)
     cJSON_AddBoolToObject(root, "ai_face_en", s_config.ai_face_enable);
     cJSON_AddBoolToObject(root, "ai_motion_en", s_config.ai_motion_enable);
     cJSON_AddBoolToObject(root, "ai_qr_en", s_config.ai_qr_enable);
+    cJSON_AddBoolToObject(root, "pir_enable", s_config.pir_enable);
+    cJSON_AddBoolToObject(root, "pir_active_high", s_config.pir_active_high);
+    cJSON_AddNumberToObject(root, "detection_mode", s_config.detection_mode);
 
     /* ONVIF（契约 v2.0：RTSP 凭据键已随密码体系移除） */
     cJSON_AddBoolToObject(root, "onvif_enable", s_config.onvif_enable);
