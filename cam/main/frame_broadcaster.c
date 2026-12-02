@@ -56,10 +56,6 @@ static SemaphoreHandle_t s_cache_mutex;
 
 /** Single-slot managed buffer — always holds the latest frame. */
 static frame_msg_t s_cache = {0};
-static size_t s_cache_capacity = 0;
-
-/* Bound sensor/DVP + PSRAM traffic so Wi-Fi keeps scheduling headroom. */
-#define BROADCAST_FRAME_INTERVAL_MS 80  /* max ~12.5 fps */
 
 /** Monotonic frame sequence counter. */
 static uint32_t s_seq = 0;
@@ -84,11 +80,9 @@ static uint32_t s_last_fps_log_ms = 0;
 static int count_active_subs(void)
 {
     int count = 0;
-    if (s_mutex) xSemaphoreTake(s_mutex, portMAX_DELAY);
     for (int i = 0; i < FBROADCAST_MAX_SUBSCRIBERS; i++) {
         if (s_subs[i].active) count++;
     }
-    if (s_mutex) xSemaphoreGive(s_mutex);
     return count;
 }
 
@@ -100,27 +94,23 @@ static void publish_frame(const uint8_t *jpeg_data, size_t jpeg_len)
 {
     if (!jpeg_data || jpeg_len == 0) return;
 
-    /* ---- Update the latest-frame cache without per-frame heap churn ---- */
+    s_seq++;
+
+    /* ---- Update the single-slot latest frame cache -------------- */
     xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
 
-    if (jpeg_len > s_cache_capacity) {
-        uint8_t *replacement = heap_caps_malloc(jpeg_len, MALLOC_CAP_SPIRAM);
-        if (!replacement) {
-            xSemaphoreGive(s_cache_mutex);
-            ESP_LOGW(TAG, "Frame cache growth failed (%u bytes); keeping previous frame",
-                     (unsigned)jpeg_len);
-            return;
-        }
-        memcpy(replacement, jpeg_data, jpeg_len);
+    if (s_cache.data) {
         free(s_cache.data);
-        s_cache.data = replacement;
-        s_cache_capacity = jpeg_len;
-    } else {
-        memcpy(s_cache.data, jpeg_data, jpeg_len);
+        s_cache.data = NULL;
     }
 
-    s_cache.len = jpeg_len;
-    s_cache.seq = ++s_seq;
+    s_cache.data = heap_caps_malloc(jpeg_len, MALLOC_CAP_SPIRAM);
+    if (s_cache.data) {
+        memcpy(s_cache.data, jpeg_data, jpeg_len);
+        s_cache.len  = jpeg_len;
+        s_cache.seq  = s_seq;
+    }
+
     xSemaphoreGive(s_cache_mutex);
 
     /* ---- FPS logging every ~5 s -------------------------------- */
@@ -150,24 +140,15 @@ static void broadcaster_task(void *arg)
     s_last_fps_log_ms = 0;
     s_frame_count = 0;
 
-    /*
-     * Keep the sensor XCLK running continuously. The idle clock-gating
-     * experiment caused the OV sensor not to resume reliably for MJPEG.
-     * Limit capture rate instead, and only copy frames when a consumer exists.
-     */
     while (s_running) {
         camera_fb_t *fb = esp_camera_fb_get();
         watchdog_feed_current();
         if (fb) {
-            if (count_active_subs() > 0) {
-                publish_frame(fb->buf, fb->len);
-            }
+            publish_frame(fb->buf, fb->len);
             esp_camera_fb_return(fb);
-            /* Bound sensor/DVP + PSRAM traffic to preserve Wi-Fi headroom. */
-            vTaskDelay(pdMS_TO_TICKS(BROADCAST_FRAME_INTERVAL_MS));
         } else {
             ESP_LOGW(TAG, "esp_camera_fb_get returned NULL");
-            vTaskDelay(pdMS_TO_TICKS(20));
+            vTaskDelay(pdMS_TO_TICKS(10));
         }
     }
 
@@ -221,7 +202,7 @@ esp_err_t frame_broadcaster_start(void)
         "fbroadcast",
         4096,            /* stack — shallow call chain */
         NULL,
-        3,               /* leave headroom for Wi-Fi / TCP tasks */
+        5,               /* priority above idle */
         &s_task,
         1                /* app core (core 1) */
     );
