@@ -940,6 +940,10 @@ async function loadConfig() {
     }
     if (d.device_name !== undefined) $('device-name').value = d.device_name || '';
     if (d.timezone !== undefined) $('timezone').value = d.timezone || '';
+    if (d.xclk_freq_mhz !== undefined) {
+        $('row-xclk-freq').hidden = false;
+        $('xclk-freq').value = String(d.xclk_freq_mhz);
+    }
     if (d.onvif_enable !== undefined) { $('row-onvif-enable').hidden = false; setToggle('onvif-enable', d.onvif_enable); }
     if (d.onvif_events !== undefined) { $('row-onvif-events').hidden = false; setToggle('onvif-events', d.onvif_events); }
     /* 水印（契约 v1.3，issue #11；板返回 wm_* 字段才渲染整卡） */
@@ -990,6 +994,27 @@ async function loadConfig() {
     /* 没有任何可编辑项时隐藏 Save（契约 v1.9：RTSP 免认证无凭据字段） */
     const anyEditable = !$('row-onvif-enable').hidden || !$('row-onvif-events').hidden || !$('row-csi-threshold').hidden;
     $('btn-streaming-save').hidden = !anyEditable;
+}
+
+async function saveXclkSettings() {
+    const value = Number($('xclk-freq').value);
+    if (![10, 16, 20].includes(value)) {
+        toast('XCLK must be 10, 16 or 20 MHz', { type: 'error' });
+        return;
+    }
+    const btn = $('btn-xclk-save');
+    await busy(btn, async () => {
+        try {
+            await api('/api/config', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ xclk_freq_mhz: value })
+            });
+            toast('XCLK saved. Reboot the camera to apply it.', { type: 'success', duration: 5000 });
+        } catch (e) {
+            toast(window.i18n.t('toast.error', { msg: e.message }), { type: 'error' });
+        }
+    });
 }
 
 async function savePIRSettings() {
@@ -1472,6 +1497,7 @@ const bootSPA = async () => {
     initToggle('pir-enable', () => savePIRSettings());
     initToggle('mqtt-enable');
     $('btn-mqtt-save').addEventListener('click', saveMQTTSettings);
+    $('btn-xclk-save').addEventListener('click', saveXclkSettings);
     $('detection-mode').addEventListener('change', savePIRSettings);
     $('pir-active-level').addEventListener('change', savePIRSettings);
     initToggle('onvif-enable', () => saveStreaming());
