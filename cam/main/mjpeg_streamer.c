@@ -221,8 +221,8 @@ ESP_LOGI(TAG, "Stream client started (total %d)", s_client_count);
             frame_broadcaster_release(&msg);
         } else {
             capture_fails++;
-            if (capture_fails >= 10) {
-                ESP_LOGW(TAG, "No frames after %d attempts, ending stream", capture_fails);
+            if (capture_fails >= 150) {
+                ESP_LOGW(TAG, "No frames after %d attempts (4.5 s), ending stream", capture_fails);
                 break;
             }
         }
