@@ -222,6 +222,21 @@ void app_main(void)
     }
     config_load();
 
+    /* Safe boot policy for n16r8: never start AI/detection after power-up.
+     * This intentionally overrides persisted runtime selections on every boot;
+     * users can enable features again from Web UI / Home Assistant afterwards. */
+    config_set("ai_face_en", "0");
+    config_set("ai_motion_en", "0");
+    config_set("ai_qr_en", "0");
+    config_set("detection_mode", "3");  /* OFF */
+    esp_err_t detect_cfg_err = config_save();
+    if (detect_cfg_err != ESP_OK) {
+        ESP_LOGW(TAG, "Could not persist safe detection defaults: %s",
+                 esp_err_to_name(detect_cfg_err));
+    } else {
+        ESP_LOGI(TAG, "Boot detection policy: face=OFF motion=OFF QR=OFF mode=OFF");
+    }
+
     /* PIR input (GPIO14) is independent of WiFi/camera startup. */
     esp_err_t pir_err = pir_sensor_init();
     if (pir_err != ESP_OK) {
