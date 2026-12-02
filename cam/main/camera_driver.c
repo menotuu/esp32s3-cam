@@ -18,9 +18,6 @@
 #include "esp_log.h"
 #include "esp_err.h"
 #include "esp_system.h"
-#include "driver/gpio.h"
-#include "esp_rom_gpio.h"
-#include "soc/gpio_sig_map.h"
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -78,30 +75,6 @@ static const camera_config_t s_camera_cfg = {
 #define CAMERA_RES_MEM_FLOOR (512 * 1024)
 
 static bool s_camera_inited = false;
-static bool s_xclk_enabled = true;
-
-/* ESP32-S3 LCD_CAM keeps driving XCLK unless the GPIO matrix route is
- * explicitly detached. This mirrors Espressif esp32-camera issue #869's
- * workaround. Only call from the frame-broadcaster owner task. */
-void camera_xclk_set_enabled(bool enabled)
-{
-    if (!s_camera_inited || s_xclk_enabled == enabled) {
-        return;
-    }
-
-    const gpio_num_t pin = (gpio_num_t)CONFIG_CAMERA_PIN_XCLK;
-    if (enabled) {
-        esp_rom_gpio_connect_out_signal(pin, CAM_CLK_IDX, false, false);
-        s_xclk_enabled = true;
-        ESP_LOGI(TAG, "Camera XCLK reconnected on GPIO%d", (int)pin);
-    } else {
-        esp_rom_gpio_connect_out_signal(pin, SIG_GPIO_OUT_IDX, false, false);
-        gpio_set_direction(pin, GPIO_MODE_OUTPUT);
-        gpio_set_level(pin, 0);
-        s_xclk_enabled = false;
-        ESP_LOGI(TAG, "Camera XCLK detached and held low on GPIO%d", (int)pin);
-    }
-}
 static const char *s_cap_source = "board";
 
 /* framesize → 尺寸表，下标 0 对应 FRAMESIZE_VGA（钉死 esp32-camera 2.1.x
@@ -244,7 +217,6 @@ esp_err_t camera_init(void)
     camera_apply_sensor_settings();
 
     s_camera_inited = true;
-    s_xclk_enabled = true;
 
     return ESP_OK;
 }
