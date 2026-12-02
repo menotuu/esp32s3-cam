@@ -156,6 +156,11 @@ const char *camera_res_cap_source(void)
 
 esp_err_t camera_init(void)
 {
+    if (s_camera_inited) {
+        ESP_LOGD(TAG, "camera_init: already initialized");
+        return ESP_OK;
+    }
+
     /* Read config values */
     uint8_t framesize = config_get_cam_framesize();
     if (framesize > camera_get_effective_max_res()) {
@@ -219,6 +224,24 @@ esp_err_t camera_init(void)
     s_camera_inited = true;
 
     return ESP_OK;
+}
+
+/* ------------------------------------------------------------------ */
+/*  camera_deinit() — stop sensor/XCLK when no consumer needs frames   */
+/* ------------------------------------------------------------------ */
+
+esp_err_t camera_deinit(void)
+{
+    if (!s_camera_inited) return ESP_OK;
+
+    esp_err_t err = esp_camera_deinit();
+    if (err == ESP_OK) {
+        s_camera_inited = false;
+        ESP_LOGI(TAG, "Camera deinitialized; ESP32-S3 XCLK shutdown delegated to pinned esp32-camera #873 fix");
+    } else {
+        ESP_LOGE(TAG, "esp_camera_deinit() failed: %s", esp_err_to_name(err));
+    }
+    return err;
 }
 
 /* ------------------------------------------------------------------ */
@@ -298,8 +321,7 @@ esp_err_t camera_reinit(uint8_t framesize, uint8_t quality)
     frame_broadcaster_stop();
 
     /* 2. Deinit camera */
-    s_camera_inited = false;
-    esp_err_t deinit_err = esp_camera_deinit();
+    esp_err_t deinit_err = camera_deinit();
     if (deinit_err != ESP_OK) {
         ESP_LOGE(TAG, "esp_camera_deinit() failed: %s", esp_err_to_name(deinit_err));
     }
