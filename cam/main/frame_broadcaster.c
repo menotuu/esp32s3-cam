@@ -43,6 +43,9 @@ static const char *TAG = "frame_broadcaster";
 struct frame_sub {
     frame_sub_type_t type;
     bool             active;
+    /* Persistent per-subscriber snapshot buffer: avoid malloc/free per frame. */
+    uint8_t         *buffer;
+    size_t           capacity;
 };
 
 /** Subscriber slot array. */
@@ -56,6 +59,7 @@ static SemaphoreHandle_t s_cache_mutex;
 
 /** Single-slot managed buffer — always holds the latest frame. */
 static frame_msg_t s_cache = {0};
+static size_t s_cache_capacity = 0;
 
 /** Monotonic frame sequence counter. */
 static uint32_t s_seq = 0;
@@ -99,16 +103,21 @@ static void publish_frame(const uint8_t *jpeg_data, size_t jpeg_len)
     /* ---- Update the single-slot latest frame cache -------------- */
     xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
 
-    if (s_cache.data) {
-        free(s_cache.data);
-        s_cache.data = NULL;
+    if (jpeg_len > s_cache_capacity) {
+        uint8_t *larger = heap_caps_malloc(jpeg_len, MALLOC_CAP_SPIRAM);
+        if (!larger) {
+            xSemaphoreGive(s_cache_mutex);
+            ESP_LOGW(TAG, "Frame cache growth failed (%u bytes)", (unsigned)jpeg_len);
+            return;
+        }
+        if (s_cache.data) free(s_cache.data);
+        s_cache.data = larger;
+        s_cache_capacity = jpeg_len;
     }
-
-    s_cache.data = heap_caps_malloc(jpeg_len, MALLOC_CAP_SPIRAM);
     if (s_cache.data) {
         memcpy(s_cache.data, jpeg_data, jpeg_len);
-        s_cache.len  = jpeg_len;
-        s_cache.seq  = s_seq;
+        s_cache.len = jpeg_len;
+        s_cache.seq = s_seq;
     }
 
     xSemaphoreGive(s_cache_mutex);
@@ -146,9 +155,11 @@ static void broadcaster_task(void *arg)
         if (fb) {
             publish_frame(fb->buf, fb->len);
             esp_camera_fb_return(fb);
+            /* Cap broadcaster work to ~12.5 fps; leave CPU/memory bandwidth to Wi-Fi. */
+            vTaskDelay(pdMS_TO_TICKS(80));
         } else {
             ESP_LOGW(TAG, "esp_camera_fb_get returned NULL");
-            vTaskDelay(pdMS_TO_TICKS(10));
+            vTaskDelay(pdMS_TO_TICKS(20));
         }
     }
 
@@ -180,6 +191,7 @@ esp_err_t frame_broadcaster_init(void)
     }
 
     memset(s_subs, 0, sizeof(s_subs));
+    s_cache_capacity = 0;
     s_seq = 0;
     s_running = false;
     s_task = NULL;
@@ -202,7 +214,7 @@ esp_err_t frame_broadcaster_start(void)
         "fbroadcast",
         4096,            /* stack — shallow call chain */
         NULL,
-        5,               /* priority above idle */
+        3,               /* below network-facing streamer tasks */
         &s_task,
         1                /* app core (core 1) */
     );
@@ -241,6 +253,7 @@ void frame_broadcaster_deinit(void)
         free(s_cache.data);
         s_cache.data = NULL;
         s_cache.len = 0;
+        s_cache_capacity = 0;
     }
     xSemaphoreGive(s_cache_mutex);
 
@@ -281,6 +294,8 @@ frame_sub_t *frame_broadcaster_subscribe(frame_sub_type_t type)
 
     sub->type   = type;
     sub->active = true;
+    sub->buffer = NULL;
+    sub->capacity = 0;
 
     xSemaphoreGive(s_mutex);
 
@@ -299,6 +314,11 @@ void frame_broadcaster_unsubscribe(frame_sub_t *sub)
         sub->active = false;
         ESP_LOGI(TAG, "Subscriber type=%d unregistered", (int)sub->type);
     }
+    if (sub->buffer) {
+        free(sub->buffer);
+        sub->buffer = NULL;
+        sub->capacity = 0;
+    }
 
     xSemaphoreGive(s_mutex);
 }
@@ -315,13 +335,19 @@ bool frame_broadcaster_get_frame(frame_sub_t *sub, frame_msg_t *msg)
         return false;
     }
 
-    msg->data = heap_caps_malloc(s_cache.len, MALLOC_CAP_SPIRAM);
-    if (!msg->data) {
-        xSemaphoreGive(s_cache_mutex);
-        return false;
+    if (s_cache.len > sub->capacity) {
+        uint8_t *larger = heap_caps_malloc(s_cache.len, MALLOC_CAP_SPIRAM);
+        if (!larger) {
+            xSemaphoreGive(s_cache_mutex);
+            return false;
+        }
+        if (sub->buffer) free(sub->buffer);
+        sub->buffer = larger;
+        sub->capacity = s_cache.len;
     }
 
-    memcpy(msg->data, s_cache.data, s_cache.len);
+    memcpy(sub->buffer, s_cache.data, s_cache.len);
+    msg->data = sub->buffer;
     msg->len = s_cache.len;
     msg->seq = s_cache.seq;
 
@@ -331,9 +357,10 @@ bool frame_broadcaster_get_frame(frame_sub_t *sub, frame_msg_t *msg)
 
 void frame_broadcaster_release(frame_msg_t *msg)
 {
-    if (msg && msg->data) {
-        free(msg->data);
+    /* Buffer belongs to the subscriber and is reused by its next get_frame(). */
+    if (msg) {
         msg->data = NULL;
-        msg->len  = 0;
+        msg->len = 0;
+        msg->seq = 0;
     }
 }
