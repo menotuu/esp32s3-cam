@@ -36,12 +36,12 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          import re
           p = Path("upstream/ESP32-CAM_MJPEG2SD.h")
           s = p.read_text()
           for name in ("INCLUDE_PERIPH", "INCLUDE_MQTT", "INCLUDE_HASIO", "INCLUDE_RTSP"):
-              import re
-              pattern = rf'(#define\\s+{name}\\s+)false'
-              s, n = re.subn(pattern, rf'\\g<1>true', s, count=1)
+              pattern = rf'(#define\s+{name}\s+)false'
+              s, n = re.subn(pattern, rf'\g<1>true', s, count=1)
               if n != 1:
                   raise SystemExit(f"Could not enable {name}: expected exactly one definition")
           p.write_text(s)
@@ -52,10 +52,10 @@ jobs:
 
       - name: Compile for GOOUUU ESP32-S3 CAM V1.5
         run: |
-          arduino-cli compile --verbose \\
-            --fqbn esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB \\
-            --warnings all \\
-            --output-dir "$GITHUB_WORKSPACE/build" \\
+          arduino-cli compile --verbose \
+            --fqbn esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB \
+            --warnings all \
+            --output-dir "$GITHUB_WORKSPACE/build" \
             "$GITHUB_WORKSPACE/upstream"
 
       - name: Prepare firmware package
