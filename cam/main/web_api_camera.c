@@ -299,7 +299,7 @@ esp_err_t api_capture_handler(httpd_req_t *req)
      * camera from idle shutdown and keeps deinit from racing a direct fb_get. */
     frame_sub_t *sub = frame_broadcaster_subscribe(FRAMESUB_OTHER);
     if (!sub) {
-        return json_error(req, "Camera frame service unavailable", HTTPD_503_SERVICE_UNAVAILABLE);
+        return json_error(req, "Camera frame service unavailable", HTTPD_500_INTERNAL_SERVER_ERROR);
     }
 
     frame_msg_t msg = {0};
@@ -314,7 +314,7 @@ esp_err_t api_capture_handler(httpd_req_t *req)
 
     if (!ready) {
         frame_broadcaster_unsubscribe(sub);
-        return json_error(req, "Capture timed out while camera was starting", HTTPD_503_SERVICE_UNAVAILABLE);
+        return json_error(req, "Capture timed out while camera was starting", HTTPD_500_INTERNAL_SERVER_ERROR);
     }
 
     httpd_resp_set_type(req, "image/jpeg");
