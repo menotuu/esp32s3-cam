@@ -369,6 +369,7 @@ esp_err_t camera_reinit(uint8_t framesize, uint8_t quality)
             esp_restart();
         }
         camera_apply_sensor_settings();
+        s_camera_inited = true; /* rollback init restored a live sensor */
         frame_broadcaster_start();
         if (ai_was_running) ai_start_task();
         return err;
