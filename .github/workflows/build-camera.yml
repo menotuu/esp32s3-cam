@@ -1,0 +1,86 @@
+name: Build ESP32-S3 camera firmware
+
+on:
+  push:
+    branches: [mjpeg2sd-migration]
+    paths:
+      - ".github/workflows/build-camera.yml"
+      - "firmware/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout configuration
+        uses: actions/checkout@v4
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32 core
+        run: |
+          arduino-cli config init
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.1.1 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+
+      - name: Fetch upstream camera application
+        run: |
+          git clone --depth 1 https://github.com/s60sc/ESP32-CAM_MJPEG2SD.git upstream
+          echo "Upstream revision: $(git -C upstream rev-parse HEAD)"
+
+      - name: Enable PIR, MQTT, Home Assistant and RTSP
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("upstream/ESP32-CAM_MJPEG2SD.h")
+          s = p.read_text()
+          for name in ("INCLUDE_PERIPH", "INCLUDE_MQTT", "INCLUDE_HASIO", "INCLUDE_RTSP"):
+              import re
+              pattern = rf'(#define\\s+{name}\\s+)false'
+              s, n = re.subn(pattern, rf'\\g<1>true', s, count=1)
+              if n != 1:
+                  raise SystemExit(f"Could not enable {name}: expected exactly one definition")
+          p.write_text(s)
+          PY
+
+      - name: Install RTSP dependency
+        run: arduino-cli lib install ESP32-RTSPServer
+
+      - name: Compile for GOOUUU ESP32-S3 CAM V1.5
+        run: |
+          arduino-cli compile --verbose \\
+            --fqbn esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB \\
+            --warnings all \\
+            --output-dir "$GITHUB_WORKSPACE/build" \\
+            "$GITHUB_WORKSPACE/upstream"
+
+      - name: Prepare firmware package
+        run: |
+          set -eux
+          ls -lah build
+          test -s build/ESP32-CAM_MJPEG2SD.ino.merged.bin
+          mkdir -p package
+          cp build/ESP32-CAM_MJPEG2SD.ino.merged.bin package/firmware-esp32s3-goouuu-v1.5.bin
+          cat > package/FLASH-INFO.txt <<'EOF'
+          Board: GOOUUU ESP32-S3-CAM V1.5
+          Camera: OV3660
+          Flash: 16 MB
+          PSRAM: 8 MB OPI
+          PIR GPIO: 14 (configure in web UI after first boot)
+          Features compiled in: PIR peripherals, MQTT, Home Assistant MQTT discovery, RTSP
+          Flash address: 0x0 (merged image)
+          Use esptool write-flash 0x0 firmware-esp32s3-goouuu-v1.5.bin
+          EOF
+          cd package && zip -9 ../esp32s3-camera-firmware.zip *
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32s3-camera-firmware
+          path: esp32s3-camera-firmware.zip
+          if-no-files-found: error
+          retention-days: 14
