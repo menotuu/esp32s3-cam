@@ -43,8 +43,8 @@ typedef enum {
 } frame_sub_type_t;
 
 /**
- * Owned JPEG buffer — returned by get_frame().
- * Caller MUST call frame_broadcaster_release() when done.
+ * JPEG snapshot — points to a persistent buffer owned by the subscriber.
+ * Caller MUST call frame_broadcaster_release() when done before the next get_frame().
  */
 typedef struct {
     uint8_t *data;     /* heap_caps_malloc'd in PSRAM */
@@ -105,8 +105,8 @@ void frame_broadcaster_unsubscribe(frame_sub_t *sub);
 /**
  * @brief Snapshot the latest frame (non-blocking).
  *
- * Returns a PSRAM copy of the internal managed buffer.
- * Caller MUST call frame_broadcaster_release() to free the copy.
+ * Copies the latest frame into a reusable per-subscriber PSRAM buffer.
+ * Caller MUST call frame_broadcaster_release() before requesting the next frame.
  *
  * @param sub  Subscriber handle
  * @param msg  Output: frame data (allocated PSRAM copy)
