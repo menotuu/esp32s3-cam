@@ -58,6 +58,7 @@ jobs:
           arduino-cli compile --verbose \
             --fqbn esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB \
             --warnings all \
+            --libraries "$GITHUB_WORKSPACE/ESP32-CAM_MJPEG2SD/libraries" \
             --output-dir "$GITHUB_WORKSPACE/build" \
             "$GITHUB_WORKSPACE/ESP32-CAM_MJPEG2SD"
 
