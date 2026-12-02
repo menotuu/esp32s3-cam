@@ -228,7 +228,7 @@ void app_main(void)
     config_set("ai_face_en", "0");
     config_set("ai_motion_en", "0");
     config_set("ai_qr_en", "0");
-    config_set("detection_mode", "3");  /* OFF */
+    config_set("detect_mode", "3");  /* NVS key; OFF */
     esp_err_t detect_cfg_err = config_save();
     if (detect_cfg_err != ESP_OK) {
         ESP_LOGW(TAG, "Could not persist safe detection defaults: %s",
