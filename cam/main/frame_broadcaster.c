@@ -150,61 +150,25 @@ static void broadcaster_task(void *arg)
     s_last_fps_log_ms = 0;
     s_frame_count = 0;
 
-    bool xclk_on = true; /* camera_init() leaves XCLK running */
-    bool warming_up = false;
-    unsigned warmup_frames = 0;
-    const unsigned warmup_required = 12; /* OV sensors need settling after clock pause */
-
+    /*
+     * Keep the sensor XCLK running continuously. The idle clock-gating
+     * experiment caused the OV sensor not to resume reliably for MJPEG.
+     * Limit capture rate instead, and only copy frames when a consumer exists.
+     */
     while (s_running) {
-        if (count_active_subs() == 0) {
-            if (xclk_on) {
-                camera_xclk_set_enabled(false);
-                xclk_on = false;
-                warming_up = false;
-                warmup_frames = 0;
-                ESP_LOGI(TAG, "No frame consumers: camera clock parked for Wi-Fi");
-            }
-            watchdog_feed_current();
-            vTaskDelay(pdMS_TO_TICKS(100));
-            continue;
-        }
-
-        if (!xclk_on) {
-            camera_xclk_set_enabled(true);
-            xclk_on = true;
-            warming_up = true;
-            warmup_frames = 0;
-            ESP_LOGI(TAG, "Frame consumer active: camera clock resumed");
-        }
-
         camera_fb_t *fb = esp_camera_fb_get();
         watchdog_feed_current();
         if (fb) {
-            if (warming_up) {
-                esp_camera_fb_return(fb);
-                warmup_frames++;
-                if (warmup_frames >= warmup_required) {
-                    warming_up = false;
-                    ESP_LOGI(TAG, "Camera warm-up complete (%u frames discarded)",
-                             warmup_frames);
-                }
-            } else if (count_active_subs() > 0) {
+            if (count_active_subs() > 0) {
                 publish_frame(fb->buf, fb->len);
-                esp_camera_fb_return(fb);
-            } else {
-                esp_camera_fb_return(fb);
             }
-            /* Avoid an unrestricted capture/copy loop saturating memory buses. */
+            esp_camera_fb_return(fb);
+            /* Bound sensor/DVP + PSRAM traffic to preserve Wi-Fi headroom. */
             vTaskDelay(pdMS_TO_TICKS(BROADCAST_FRAME_INTERVAL_MS));
         } else {
             ESP_LOGW(TAG, "esp_camera_fb_get returned NULL");
             vTaskDelay(pdMS_TO_TICKS(20));
         }
-    }
-
-    /* Leave the sensor clock parked when the broadcaster is stopped. */
-    if (xclk_on) {
-        camera_xclk_set_enabled(false);
     }
 
     /* Signal the waiter that we have exited the loop (true-join) */
