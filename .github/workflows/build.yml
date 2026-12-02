@@ -2,6 +2,8 @@ name: Build Firmware
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
 
 permissions:
   contents: read
@@ -15,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: feature/pir-home-assistant
           submodules: recursive
 
       - name: Build Firmware
