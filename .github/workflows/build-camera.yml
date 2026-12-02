@@ -29,15 +29,15 @@ jobs:
 
       - name: Fetch upstream camera application
         run: |
-          git clone --depth 1 https://github.com/s60sc/ESP32-CAM_MJPEG2SD.git upstream
-          echo "Upstream revision: $(git -C upstream rev-parse HEAD)"
+          git clone --depth 1 https://github.com/s60sc/ESP32-CAM_MJPEG2SD.git ESP32-CAM_MJPEG2SD
+          echo "Upstream revision: $(git -C ESP32-CAM_MJPEG2SD rev-parse HEAD)"
 
       - name: Enable PIR, MQTT, Home Assistant and RTSP
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
-          p = Path("upstream/ESP32-CAM_MJPEG2SD.h")
+          p = Path("ESP32-CAM_MJPEG2SD/ESP32-CAM_MJPEG2SD.h")
           s = p.read_text()
           for name in ("INCLUDE_PERIPH", "INCLUDE_MQTT", "INCLUDE_HASIO", "INCLUDE_RTSP"):
               pattern = rf'(#define\s+{name}\s+)false'
@@ -56,7 +56,7 @@ jobs:
             --fqbn esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB \
             --warnings all \
             --output-dir "$GITHUB_WORKSPACE/build" \
-            "$GITHUB_WORKSPACE/upstream"
+            "$GITHUB_WORKSPACE/ESP32-CAM_MJPEG2SD"
 
       - name: Prepare firmware package
         run: |
