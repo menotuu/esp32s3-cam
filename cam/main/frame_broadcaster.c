@@ -93,21 +93,6 @@ static int count_active_subs(void)
     return count;
 }
 
-/* Drop the last cached image on idle shutdown so a new subscriber cannot
- * mistake an old frame for a freshly captured one. */
-static void clear_frame_cache(void)
-{
-    if (!s_cache_mutex) return;
-    xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
-    if (s_cache.data) {
-        free(s_cache.data);
-        s_cache.data = NULL;
-    }
-    s_cache.len = 0;
-    s_cache_capacity = 0;
-    xSemaphoreGive(s_cache_mutex);
-}
-
 /* ------------------------------------------------------------------ */
 /*  Internal publish — updates the managed cache                       */
 /* ------------------------------------------------------------------ */
@@ -167,65 +152,18 @@ static void broadcaster_task(void *arg)
     s_last_fps_log_ms = 0;
     s_frame_count = 0;
 
-    /* camera_init() is performed by app_main before the broadcaster starts. */
-    bool camera_active = true;
-    bool idle_timer_active = false;
-    TickType_t idle_since = 0;
-    const TickType_t idle_shutdown_ticks = pdMS_TO_TICKS(1500);
+    /* camera_init() is performed by app_main before the broadcaster starts.
+     * Keep the sensor initialized while idle. This deliberately disables the
+     * idle deinit/reinit cycle so stream startup never races camera reinitialization. */
+    ESP_LOGI(TAG, "Camera kept initialized while idle; capture starts on first subscriber");
 
     while (s_running) {
         int subscribers = count_active_subs();
 
         if (subscribers == 0) {
-            if (!idle_timer_active) {
-                idle_since = xTaskGetTickCount();
-                idle_timer_active = true;
-            }
-
-            /* Keep a short grace period for page reloads / stream reconnects.
-             * After that, deinit the sensor: on ESP32-S3 the pinned upstream
-             * #873 fix also disconnects XCLK, stopping the sensor's DVP output. */
-            if (camera_active &&
-                (TickType_t)(xTaskGetTickCount() - idle_since) >= idle_shutdown_ticks) {
-                esp_err_t err = camera_deinit();
-                if (err == ESP_OK) {
-                    camera_active = false;
-                    clear_frame_cache();
-                    ESP_LOGI(TAG, "Idle shutdown complete: subs=0, camera and XCLK stopped");
-                } else {
-                    ESP_LOGE(TAG, "Idle camera shutdown failed: %s", esp_err_to_name(err));
-                    idle_since = xTaskGetTickCount(); /* retry after another grace period */
-                }
-            }
-
             watchdog_feed_current();
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
-        }
-
-        idle_timer_active = false;
-
-        /* The first subscriber owns the wake-up transition. No consumer calls
-         * esp_camera_fb_get() until init has completed and sensor settings restored. */
-        if (!camera_active) {
-            ESP_LOGI(TAG, "Subscriber present (count=%d): reinitializing camera", subscribers);
-            esp_err_t err = camera_init();
-            if (err != ESP_OK) {
-                ESP_LOGE(TAG, "Camera resume failed: %s; retrying", esp_err_to_name(err));
-                watchdog_feed_current();
-                vTaskDelay(pdMS_TO_TICKS(1000));
-                continue;
-            }
-            camera_active = true;
-            s_frame_count = 0;
-            s_last_fps_log_ms = 0;
-
-            /* Discard two startup frames so auto-exposure / sensor timing can settle. */
-            for (int i = 0; i < 2; i++) {
-                camera_fb_t *warmup = esp_camera_fb_get();
-                if (warmup) esp_camera_fb_return(warmup);
-            }
-            ESP_LOGI(TAG, "Camera resumed; publishing fresh frames");
         }
 
         camera_fb_t *fb = esp_camera_fb_get();
