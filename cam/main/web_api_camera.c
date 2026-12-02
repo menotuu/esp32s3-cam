@@ -20,7 +20,9 @@
 #include "cJSON.h"
 #include "config_manager.h"
 #include "camera_driver.h"
-#include "esp_camera.h"
+#include "frame_broadcaster.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "flash_led.h"
 #include "flash_viewers.h"   /* 板级扩展：拍照期间保持闪光灯判定在场 */
 #include "ai_pipeline.h"     /* POST /api/camera 的 AI-VGA 约束检查 */
@@ -292,16 +294,36 @@ esp_err_t api_camera_post_handler(httpd_req_t *req)
 esp_err_t api_capture_handler(httpd_req_t *req)
 {
     flash_viewers_notify_capture();  /* 板级扩展：拍照期间保持闪光灯判定在场 */
-    camera_fb_t *fb = camera_capture();
-    if (!fb) {
-        return json_error(req, "Capture failed", HTTPD_500_INTERNAL_SERVER_ERROR);
+
+    /* Treat a one-shot snapshot as a temporary frame consumer. This wakes the
+     * camera from idle shutdown and keeps deinit from racing a direct fb_get. */
+    frame_sub_t *sub = frame_broadcaster_subscribe(FRAMESUB_OTHER);
+    if (!sub) {
+        return json_error(req, "Camera frame service unavailable", HTTPD_503_SERVICE_UNAVAILABLE);
     }
+
+    frame_msg_t msg = {0};
+    bool ready = false;
+    for (int attempt = 0; attempt < 100; attempt++) { /* up to 5 seconds */
+        if (frame_broadcaster_get_frame(sub, &msg)) {
+            ready = true;
+            break;
+        }
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+
+    if (!ready) {
+        frame_broadcaster_unsubscribe(sub);
+        return json_error(req, "Capture timed out while camera was starting", HTTPD_503_SERVICE_UNAVAILABLE);
+    }
+
     httpd_resp_set_type(req, "image/jpeg");
     httpd_resp_set_hdr(req, "Content-Disposition", "inline; filename=capture.jpg");
     httpd_resp_set_hdr(req, "Cache-Control", "no-cache, must-revalidate");
-    httpd_resp_send(req, (const char *)fb->buf, fb->len);
-    esp_camera_fb_return(fb);
-    return ESP_OK;
+    esp_err_t send_err = httpd_resp_send(req, (const char *)msg.data, msg.len);
+    frame_broadcaster_release(&msg);
+    frame_broadcaster_unsubscribe(sub);
+    return send_err;
 }
 
 /* ------------------------------------------------------------------ */
