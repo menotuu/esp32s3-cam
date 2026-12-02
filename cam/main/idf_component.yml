@@ -7,7 +7,7 @@ dependencies:
   # and detaches the XCLK GPIO so the sensor no longer drives the DVP bus.
   espressif/esp32-camera:
     git: https://github.com/espressif/esp32-camera.git
-    version: f525707
+    version: f5257073e2a41c945eb618570a76063b8e4eed18
   espressif/mdns: '*'
   # espp/rtsp is vendored in components/espp__rtsp (patched: digest auth,
   # TCP interleaved, max_sessions, mbedtls REQUIRES) — do not re-add here.
