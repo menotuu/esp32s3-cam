@@ -62,46 +62,51 @@ extern "C" void rtsp_video_feed_task(void *arg)
 {
     (void)arg;
 
-    frame_sub_t *vsub = frame_broadcaster_subscribe(FRAMESUB_RTSP);
-    if (!vsub) {
-        ESP_LOGE(TAG, "Failed to subscribe to frame broadcaster");
-        vTaskDelete(NULL);
-        return;
-    }
-
-    ESP_LOGI(TAG, "RTSP video feed task started");
-
-    /* Try to send the most recent frame immediately */
-    frame_msg_t msg;
+    ESP_LOGI(TAG, "RTSP video feed task started (lazy subscription)");
+    frame_sub_t *vsub = nullptr;
     uint32_t last_seq = 0;
-    if (frame_broadcaster_get_frame(vsub, &msg)) {
-        last_seq = msg.seq;
-        s_server->send_frame(0, std::span<const uint8_t>(msg.data, msg.len));
-        frame_broadcaster_release(&msg);
-    }
 
     while (s_running) {
+        /* Do not keep the camera clock running just because the RTSP listener
+         * exists. Subscribe only while a client is actually in PLAY state. */
+        const bool active = s_server && s_server->has_active_sessions();
+        if (!active) {
+            if (vsub) {
+                frame_broadcaster_unsubscribe(vsub);
+                vsub = nullptr;
+                ESP_LOGI(TAG, "No active RTSP playback: camera feed unsubscribed");
+            }
+            vTaskDelay(pdMS_TO_TICKS(50));
+            continue;
+        }
+
+        if (!vsub) {
+            vsub = frame_broadcaster_subscribe(FRAMESUB_RTSP);
+            if (!vsub) {
+                ESP_LOGE(TAG, "Failed to subscribe to frame broadcaster");
+                vTaskDelay(pdMS_TO_TICKS(100));
+                continue;
+            }
+            last_seq = 0;
+            ESP_LOGI(TAG, "Active RTSP playback: camera feed subscribed");
+        }
+
         frame_msg_t msg;
         if (frame_broadcaster_get_frame(vsub, &msg)) {
-            /* 只发新帧（seq 前进才发）：get_frame 无条件返回缓存帧，而背压
-             * 窗口内 send_frame 快速返回（session 侧丢弃+冷却），成功路径
-             * 若无节流会退化成 p2 热自旋，饿死同核低优先级任务（TWDT 首捕：
-             * chan_health 停喂 10s，2026-10-03 二号机；PIT-057 同族）。
-             * 正常流上限仍 ≥ 帧率（帧周期 61ms >> 10ms 让步）。 */
+            /* Send only new frames; yield to avoid starving lower-priority tasks. */
             bool is_new = (msg.seq != last_seq);
             last_seq = msg.seq;
-            if (is_new) {
+            if (is_new && s_server) {
                 s_server->send_frame(0, std::span<const uint8_t>(msg.data, msg.len));
             }
             frame_broadcaster_release(&msg);
             vTaskDelay(pdMS_TO_TICKS(10));
         } else {
-            /* No frame available yet — yield briefly before retry */
             vTaskDelay(pdMS_TO_TICKS(10));
         }
     }
 
-    frame_broadcaster_unsubscribe(vsub);
+    if (vsub) frame_broadcaster_unsubscribe(vsub);
     ESP_LOGI(TAG, "RTSP video feed task exiting");
     vTaskDelete(NULL);
 }
