@@ -200,6 +200,16 @@
             <div class="field-label" data-i18n="camera.vflip">Flip</div>
             <div class="toggle" id="cam-vflip" role="switch" aria-checked="false" tabindex="0"></div>
           </div>
+          <div class="field stack" id="row-xclk-freq" hidden>
+            <div class="field-label">Camera XCLK frequency</div>
+            <select id="xclk-freq">
+              <option value="10">10 MHz</option>
+              <option value="16">16 MHz (recommended default)</option>
+              <option value="20">20 MHz (experimental)</option>
+            </select>
+            <div class="field-hint">Requires a reboot to apply. If the stream becomes unstable, return to 16 MHz.</div>
+            <button class="btn btn-primary" id="btn-xclk-save" type="button">Save XCLK setting</button>
+          </div>
         </div>
       </div>
 
