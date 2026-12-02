@@ -65,6 +65,9 @@ extern "C" {
  * @return ESP_OK on success, or an esp_err_t code on failure.
  */
 esp_err_t camera_init(void);
+
+/** Stop the camera and release the ESP32-S3 XCLK output. */
+esp_err_t camera_deinit(void);
 /**
  * @brief Capture a single frame from the camera.
  *
