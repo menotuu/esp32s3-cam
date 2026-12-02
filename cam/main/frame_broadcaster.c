@@ -56,6 +56,10 @@ static SemaphoreHandle_t s_cache_mutex;
 
 /** Single-slot managed buffer — always holds the latest frame. */
 static frame_msg_t s_cache = {0};
+static size_t s_cache_capacity = 0;
+
+/* Bound sensor/DVP + PSRAM traffic so Wi-Fi keeps scheduling headroom. */
+#define BROADCAST_FRAME_INTERVAL_MS 80  /* max ~12.5 fps */
 
 /** Monotonic frame sequence counter. */
 static uint32_t s_seq = 0;
@@ -96,23 +100,27 @@ static void publish_frame(const uint8_t *jpeg_data, size_t jpeg_len)
 {
     if (!jpeg_data || jpeg_len == 0) return;
 
-    s_seq++;
-
-    /* ---- Update the single-slot latest frame cache -------------- */
+    /* ---- Update the latest-frame cache without per-frame heap churn ---- */
     xSemaphoreTake(s_cache_mutex, portMAX_DELAY);
 
-    if (s_cache.data) {
+    if (jpeg_len > s_cache_capacity) {
+        uint8_t *replacement = heap_caps_malloc(jpeg_len, MALLOC_CAP_SPIRAM);
+        if (!replacement) {
+            xSemaphoreGive(s_cache_mutex);
+            ESP_LOGW(TAG, "Frame cache growth failed (%u bytes); keeping previous frame",
+                     (unsigned)jpeg_len);
+            return;
+        }
+        memcpy(replacement, jpeg_data, jpeg_len);
         free(s_cache.data);
-        s_cache.data = NULL;
-    }
-
-    s_cache.data = heap_caps_malloc(jpeg_len, MALLOC_CAP_SPIRAM);
-    if (s_cache.data) {
+        s_cache.data = replacement;
+        s_cache_capacity = jpeg_len;
+    } else {
         memcpy(s_cache.data, jpeg_data, jpeg_len);
-        s_cache.len  = jpeg_len;
-        s_cache.seq  = s_seq;
     }
 
+    s_cache.len = jpeg_len;
+    s_cache.seq = ++s_seq;
     xSemaphoreGive(s_cache_mutex);
 
     /* ---- FPS logging every ~5 s -------------------------------- */
@@ -186,9 +194,11 @@ static void broadcaster_task(void *arg)
             } else {
                 esp_camera_fb_return(fb);
             }
+            /* Avoid an unrestricted capture/copy loop saturating memory buses. */
+            vTaskDelay(pdMS_TO_TICKS(BROADCAST_FRAME_INTERVAL_MS));
         } else {
             ESP_LOGW(TAG, "esp_camera_fb_get returned NULL");
-            vTaskDelay(pdMS_TO_TICKS(10));
+            vTaskDelay(pdMS_TO_TICKS(20));
         }
     }
 
@@ -247,7 +257,7 @@ esp_err_t frame_broadcaster_start(void)
         "fbroadcast",
         4096,            /* stack — shallow call chain */
         NULL,
-        5,               /* priority above idle */
+        3,               /* leave headroom for Wi-Fi / TCP tasks */
         &s_task,
         1                /* app core (core 1) */
     );
