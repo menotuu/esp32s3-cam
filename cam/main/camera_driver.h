@@ -65,9 +65,6 @@ extern "C" {
  * @return ESP_OK on success, or an esp_err_t code on failure.
  */
 esp_err_t camera_init(void);
-/* Gate the ESP32-S3 LCD_CAM XCLK output while no frame consumers are active. */
-void camera_xclk_set_enabled(bool enabled);
-
 /**
  * @brief Capture a single frame from the camera.
  *
